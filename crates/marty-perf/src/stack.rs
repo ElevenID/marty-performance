@@ -16,8 +16,8 @@ const REQUIRED_IMAGES: &[(&str, &str)] = &[
     ("MARTY_UI_IMAGE", "ui"),
     ("MARTY_SERVICES_IMAGE", "services"),
     ("MARTY_MIGRATIONS_IMAGE", "migrations"),
-    ("MARTY_ISSUANCE_IMAGE", "marty-credentials-issuance"),
 ];
+const ISSUANCE_IMAGE: (&str, &str) = ("MARTY_ISSUANCE_IMAGE", "marty-credentials-issuance");
 const FORBIDDEN_MARKERS: &[&str] = &[
     "square",
     "subscription",
@@ -177,11 +177,14 @@ fn image_map(manifest: &StackManifest) -> Result<BTreeMap<String, String>> {
         .filter(|artifact| artifact.artifact_type == "oci")
         .collect();
     let mut result = BTreeMap::new();
-    for (variable, repository) in REQUIRED_IMAGES {
+    for (variable, repository) in REQUIRED_IMAGES.iter().chain([&ISSUANCE_IMAGE]) {
         let matches: Vec<_> = images
             .iter()
             .filter(|artifact| artifact.uri.rsplit('/').next() == Some(*repository))
             .collect();
+        if matches.is_empty() && *variable == ISSUANCE_IMAGE.0 {
+            continue;
+        }
         anyhow::ensure!(
             matches.len() == 1,
             "expected exactly one OCI image named {repository}, found {}",
@@ -289,6 +292,31 @@ mod tests {
     }
 
     #[test]
+    fn prepares_application_stack_without_standalone_issuance() {
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/stack-manifest.json");
+        let mut manifest: StackManifest =
+            serde_json::from_slice(&fs::read(fixture).unwrap()).unwrap();
+        manifest
+            .components
+            .retain(|component| component.name != "marty-credentials-issuance");
+        assert_eq!(manifest.components.len(), 1);
+        manifest.components[0].repository = "ElevenID/application".to_owned();
+        let temporary = tempfile::tempdir().unwrap();
+        let input = temporary.path().join("application.json");
+        fs::write(&input, serde_json::to_vec(&manifest).unwrap()).unwrap();
+
+        prepare(&input, temporary.path(), false).expect("prepare application stack");
+        let prepared: PreparedStack =
+            serde_json::from_slice(&fs::read(temporary.path().join("stack-input.json")).unwrap())
+                .unwrap();
+        assert_eq!(prepared.release, manifest.release);
+        assert_eq!(prepared.components[0].repository, "ElevenID/application");
+        assert_eq!(prepared.images.len(), 3);
+        assert!(!prepared.images.contains_key("MARTY_ISSUANCE_IMAGE"));
+    }
+
+    #[test]
     fn mutable_image_tag_is_rejected() {
         let error = validate_oci_uri("ghcr.io/elevenid/services:latest")
             .expect_err("mutable tag must fail");
@@ -297,12 +325,14 @@ mod tests {
 
     #[test]
     fn duplicate_image_role_is_rejected() {
-        let mut value = manifest();
-        value
-            .components
-            .push(component("services-copy", "services", '5'));
-        let error = image_map(&value).expect_err("duplicate role must fail");
-        assert!(error.to_string().contains("found 2"));
+        for repository in ["services", "marty-credentials-issuance"] {
+            let mut value = manifest();
+            value
+                .components
+                .push(component("duplicate", repository, '5'));
+            let error = image_map(&value).expect_err("duplicate role must fail");
+            assert!(error.to_string().contains("found 2"));
+        }
     }
 
     #[test]

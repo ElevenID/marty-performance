@@ -132,9 +132,10 @@ cargo run -p marty-perf -- run workload \
 See `docs/TEST-WINDOW.md` for the operational gate. The supplied load profile
 rates are starting points for calibration, not capacity claims or service SLOs.
 
-`stack prepare` requires exactly one image for each public stack role:
-`ui`, `services`, `migrations`, and `marty-credentials-issuance`. Mutable OCI
-tags are rejected.
+`stack prepare` requires exactly one image for each application stack role:
+`ui`, `services`, and `migrations`. If the manifest includes a standalone
+`marty-credentials-issuance` image, it is exported as `MARTY_ISSUANCE_IMAGE`.
+Duplicate image roles and mutable OCI tags are rejected.
 
 ## Result classes
 

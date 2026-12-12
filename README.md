@@ -7,6 +7,9 @@ artifacts through the public gateway using synthetic workloads.
 Performance findings are advisory. Correctness failures and invalid test
 conditions fail a run; latency or throughput changes do not gate releases.
 
+[Smoke test](#quick-start) ? [Measurement guide](docs/MEASUREMENT.md) ?
+[Architecture](docs/ARCHITECTURE.md) ? [Contributing](CONTRIBUTING.md)
+
 ## Current milestone
 
 The foundation milestone provides:
@@ -43,8 +46,8 @@ requirements.
 
 ## Prerequisites
 
-- Rust 1.95
-- Docker Engine with a reachable Linux server
+- Rust 1.95.0, pinned in [rust-toolchain.toml](rust-toolchain.toml)
+- Docker Engine with a reachable Linux server. CI uses Ubuntu 26.04 LTS on AMD64.
 - A released `marty.stack/v1` manifest for stack preparation
 - A running Marty gateway for the smoke scenario
 
@@ -129,7 +132,7 @@ cargo run -p marty-perf -- run workload \
   --test-window reports/test-window.json
 ```
 
-See `docs/TEST-WINDOW.md` for the operational gate. The supplied load profile
+See the [test-window runbook](docs/TEST-WINDOW.md) for the operational gate. The supplied load profile
 rates are starting points for calibration, not capacity claims or service SLOs.
 
 `stack prepare` requires exactly one image for each application stack role:
